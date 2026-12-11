@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Kingfisher Spotter</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>#map { height: 90vh; }</style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    const sightings = [ /* paste a few records from Postman here */ ];
+
+    const map = L.map('map').setView([29.5, -98.5], 6);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    sightings.forEach(s => {
+      L.marker([s.lat, s.lng])
+        .addTo(map)
+        .bindPopup(`<b>${s.comName}</b> (${s.howMany})<br>${s.locName}<br>${s.obsDt}`);
+    });
+  </script>
+</body>
+</html>
