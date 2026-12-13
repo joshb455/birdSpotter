@@ -1,26 +1,74 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Kingfisher Spotter</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>BirdChase</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <style>#map { height: 90vh; }</style>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    #bar { padding: 8px 12px; }
+    #map { height: calc(100vh - 80px); }
+    #footer { padding: 4px 12px; font-size: 12px; }
+  </style>
 </head>
 <body>
+  <div id="bar">
+    <label>Species:
+      <select id="species">
+        <option value="rinkin1">Ringed Kingfisher</option>
+        <option value="grnkin">Green Kingfisher</option>
+        <option value="belkin1">Belted Kingfisher</option>
+      </select>
+    </label>
+    <span id="status"></span>
+  </div>
   <div id="map"></div>
-  <script>
-    const sightings = [ /* paste a few records from Postman here */ ];
+  <div id="footer">Sighting data from <a href="https://ebird.org">eBird</a>.</div>
 
-    const map = L.map('map').setView([29.5, -98.5], 6);
+  <script>
+    const map = L.map('map').setView([30.5, -99], 6);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors'
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
 
-    sightings.forEach(s => {
-      L.marker([s.lat, s.lng])
-        .addTo(map)
-        .bindPopup(`<b>${s.comName}</b> (${s.howMany})<br>${s.locName}<br>${s.obsDt}`);
-    });
+    const markers = L.layerGroup().addTo(map);
+    const statusEl = document.getElementById('status');
+
+    async function load(species) {
+      statusEl.textContent = ' Loading...';
+      markers.clearLayers();
+      try {
+        const res = await fetch(`/api/sightings?species=${encodeURIComponent(species)}`);
+        if (!res.ok) throw new Error(`API returned ${res.status}`);
+        const { sightings } = await res.json();
+
+        sightings.forEach(s => {
+          // Build the popup with DOM nodes (textContent) so eBird text can't inject HTML
+          const el = document.createElement('div');
+          const title = document.createElement('b');
+          title.textContent = `${s.comName}${s.howMany ? ` (${s.howMany})` : ''}`;
+          el.append(title, document.createElement('br'),
+                    document.createTextNode(s.locName), document.createElement('br'),
+                    document.createTextNode(s.obsDt));
+          L.marker([s.lat, s.lng]).bindPopup(el).addTo(markers);
+        });
+
+        if (sightings.length) {
+          map.fitBounds(L.latLngBounds(sightings.map(s => [s.lat, s.lng])).pad(0.2));
+        }
+        statusEl.textContent = ` ${sightings.length} sightings (last 14 days)`;
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = ' Could not load sightings.';
+      }
+    }
+
+    document.getElementById('species').addEventListener('change', e => load(e.target.value));
+    load(document.getElementById('species').value);
   </script>
 </body>
 </html>
